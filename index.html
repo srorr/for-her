@@ -23,6 +23,9 @@
         body {
             min-height: 100vh;
             min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             font-family: Georgia, serif;
         }
 
@@ -35,19 +38,19 @@
         }
 
         .letter {
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-
-    font-size: 76px;
-    color: #ffd5e4;
-    text-shadow: 0 0 8px #ff8eb5,
-                 0 0 25px #ff4e91,
-                 0 0 55px #ff377f;
-    z-index: 2;
-    font-style: italic;
-}
+            position: fixed;
+            font-size: 76px;
+            color: #ffd5e4;
+            text-shadow:
+                0 0 8px #ff8eb5,
+                0 0 25px #ff4e91,
+                0 0 55px #ff377f;
+            z-index: 2;
+            font-style: italic;
+            transform: translate(-50%, -50%);
+            animation: glow 3s ease-in-out infinite alternate;
+            pointer-events: none;
+        }
 
         @keyframes glow {
             from {
@@ -56,7 +59,9 @@
             }
 
             to {
-                text-shadow: 0 0 35px #ff4e91, 0 0 60px #ff377f;
+                text-shadow:
+                    0 0 35px #ff4e91,
+                    0 0 60px #ff377f;
                 opacity: 1;
             }
         }
@@ -105,11 +110,9 @@
 
             scale = Math.min(W / 39, H / 46) * 0.85;
 
-            // Center the R inside the heart itself
-            const cx = W / 2;
-            const cy = H * 0.45;
-
-        
+            // Letter position: centered inside the heart
+            letter.style.left = (W / 2) + "px";
+            letter.style.top = (H * 0.45 - 5 * scale) + "px";
         }
 
         window.addEventListener("resize", resize);
@@ -157,7 +160,9 @@
 
                 ctx.closePath();
 
-                ctx.strokeStyle = `rgba(255, ${125 + layer * 5}, ${165 + layer * 3}, ${0.14 + layer * 0.018})`;
+                ctx.strokeStyle =
+                    `rgba(255, ${125 + layer * 5}, ${165 + layer * 3}, ${0.14 + layer * 0.018})`;
+
                 ctx.lineWidth = 1.1;
                 ctx.shadowColor = "#ff5d9a";
                 ctx.shadowBlur = 7;
@@ -166,6 +171,7 @@
 
             // Moving glowing particles
             for (let i = 0; i < 35; i++) {
+
                 const t = (time * 0.35 + i / 35) % 1;
                 const p = heart(t * Math.PI * 2, scale);
 
@@ -173,7 +179,14 @@
                 const y = cy + p.y;
 
                 ctx.beginPath();
-                ctx.arc(x, y, 2 + Math.sin(time + i) * 0.7, 0, Math.PI * 2);
+
+                ctx.arc(
+                    x,
+                    y,
+                    2 + Math.sin(time + i) * 0.7,
+                    0,
+                    Math.PI * 2
+                );
 
                 ctx.fillStyle = "#ffe1ed";
                 ctx.shadowColor = "#ff4f91";
@@ -182,6 +195,7 @@
             }
 
             ctx.shadowBlur = 0;
+
             time += 0.012;
 
             requestAnimationFrame(draw);
@@ -191,13 +205,18 @@
 
         // Falling little hearts
         function createHeart() {
+
             const el = document.createElement("div");
+
             el.className = "fall";
             el.innerHTML = Math.random() > 0.5 ? "♡" : "♥";
 
             el.style.left = Math.random() * 100 + "vw";
-            el.style.fontSize = (10 + Math.random() * 15) + "px";
-            el.style.animationDuration = (7 + Math.random() * 8) + "s";
+            el.style.fontSize =
+                (10 + Math.random() * 15) + "px";
+
+            el.style.animationDuration =
+                (7 + Math.random() * 8) + "s";
 
             document.body.appendChild(el);
 
@@ -205,8 +224,8 @@
         }
 
         setInterval(createHeart, 650);
+
     </script>
 
 </body>
 </html>
-
