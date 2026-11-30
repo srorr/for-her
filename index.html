@@ -35,19 +35,19 @@
         }
 
         .letter {
-            position: fixed;
-            font-size: 76px;
-            color: #ffd5e4;
-            text-shadow:
-                0 0 8px #ff8eb5,
-                0 0 25px #ff4e91,
-                0 0 55px #ff377f;
-            z-index: 2;
-            font-style: italic;
-            animation: glow 3s ease-in-out infinite alternate;
-            transform: translate(-50%, -50%);
-            pointer-events: none;
-        }
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+
+    font-size: 76px;
+    color: #ffd5e4;
+    text-shadow: 0 0 8px #ff8eb5,
+                 0 0 25px #ff4e91,
+                 0 0 55px #ff377f;
+    z-index: 2;
+    font-style: italic;
+}
 
         @keyframes glow {
             from {
@@ -109,8 +109,7 @@
             const cx = W / 2;
             const cy = H * 0.45;
 
-            letter.style.left = cx + "px";
-            letter.style.top = (cy + 6 * scale) + "px";
+        
         }
 
         window.addEventListener("resize", resize);
