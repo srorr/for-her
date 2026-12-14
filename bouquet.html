@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>For Raoom ♡</title>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse at 50% 38%, #f8fdf6, transparent 65%),
+    linear-gradient(145deg, #e7f5e5, #d7ecd8, #eaf6e8);
+  font-family: Georgia, serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#scene { width: 100%; height: 76vh; height: 76svh; min-height: 300px; touch-action: none; }
+canvas { display: block; outline: none; }
+
+.message {
+  position: relative; z-index: 2; text-align: center;
+  color: #45ad86; margin-top: -5px; animation: appear 2s ease;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.message h1 { font-weight: normal; font-size: clamp(27px, 6vw, 39px); letter-spacing: 2px; }
+.message p { font-size: clamp(16px, 4vw, 21px); margin-top: 8px; letter-spacing: 1px; }
+.hearts { color: #70c9a3; font-size: 18px; letter-spacing: 12px; margin: 8px; }
+.hint { font-family: Arial, sans-serif; font-size: 11px; color: #5fbb95; margin-top: 10px; }
+
+#rotateBtn {
+  margin-top: 10px; border: 1px solid #86d6b4; background: rgba(255,255,255,.55);
+  color: #45ad86; padding: 8px 19px; border-radius: 30px; font-size: 12px; cursor: pointer;
+  font-family: Georgia, serif;
+}
+
+#fallback {
+  display: none; text-align: center; color: #45ad86; padding-top: 30vh; font-size: 18px;
+}
+
+@keyframes appear {
+  from {opacity:0; transform:translateY(12px);}
+  to {opacity:1; transform:translateY(0);}
+}
+
+@media (max-height: 650px) {
+  #scene { height: 66svh; min-height: 240px; }
+  .message { margin-top: -8px; }
+  .hearts { margin: 4px; }
+}
+</style>
+</head>
+
+<body>
+
+<div id="scene"><div id="fallback">♡ for Raoom ♡</div></div>
+
+<div class="message">
+  <div class="hearts">♡ ♡ ♡</div>
+  <h1>for Raoom</h1>
+  <p>I love u so much</p>
+  <div class="hearts">♡</div>
+  <div class="hint">drag to rotate the bouquet</div>
+  <button id="rotateBtn">Pause rotation</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const container = document.getElementById('scene');
+const isMobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+
+// --------------------------------
+// RENDERER (with a safe fallback)
+// --------------------------------
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+} catch (e) {
+  document.getElementById('fallback').style.display = 'block';
+  throw e;
+}
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.75 : 2));
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, .1, 100);
+camera.position.set(0, 1.25, 9);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, .55, 0);
+controls.enableDamping = true;
+controls.dampingFactor = .055;
+controls.autoRotate = true;
+controls.autoRotateSpeed = .65;
+controls.enablePan = false;
+controls.minDistance = 5;
+controls.maxDistance = 12;
+controls.minPolarAngle = .55;
+controls.maxPolarAngle = 2.35;
+
+// --------------------------------
+// LIGHTING
+// --------------------------------
+scene.add(new THREE.HemisphereLight(0xfff9f4, 0x7d9a7b, 1.9));
+
+const mainLight = new THREE.DirectionalLight(0xffffff, 2.8);
+mainLight.position.set(4, 7, 6);
+mainLight.castShadow = true;
+mainLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+mainLight.shadow.bias = -0.0004;
+mainLight.shadow.normalBias = 0.02;
+Object.assign(mainLight.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 20 });
+scene.add(mainLight);
+
+const pinkLight = new THREE.PointLight(0xffc2d5, 18, 12);
+pinkLight.position.set(-3, 2, 4);
+scene.add(pinkLight);
+
+const fillLight = new THREE.DirectionalLight(0xffe5ed, 1.1);
+fillLight.position.set(-4, 2, -4);
+scene.add(fillLight);
+
+// --------------------------------
+// VOXEL HELPERS
+// --------------------------------
+const VS = 0.05;              // size of one voxel
+const vox = new Map();
+
+// seeded random → the bouquet looks the same on every device
+let seed = 1214;
+function rand() {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+
+const C = c => new THREE.Color(c);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+function setV(x, y, z, color) {
+  x = Math.round(x); y = Math.round(y); z = Math.round(z);
+  vox.set(x + ',' + y + ',' + z, [x, y, z, color]);
+}
+const setVec = (v, color) => setV(v.x, v.y, v.z, color);
+
+// --------------------------------
+// PALETTE
+// --------------------------------
+const PAPER     = [C('#fffdf9'), C('#f3f1ec'), C('#ffffff'), C('#ebe8e2')];
+const DARK_GREEN = [C('#2f5e33'), C('#386a3a'), C('#2a5530')];
+const LEAF      = [C('#4f8a4a'), C('#5f9b55'), C('#6aa65e')];
+const PINK_DEEP = C('#cf3f73');
+const PINK      = C('#ee8fb2');
+const PINK_PALE = C('#fbd3df');
+const WHITE     = C('#fffbf7');
+const SPECK     = C('#9c2d55');
+const THROAT    = C('#d9e08a');
+const FILAMENT  = C('#e9f0c8');
+const ANTHER    = C('#a4502a');
+const RIBBON    = [C('#86d6b4'), C('#70c9a3')];
+
+const pick = arr => arr[Math.floor(rand() * arr.length)];
+
+// --------------------------------
+// WRAPPING PAPER (cone)
+// --------------------------------
+const WRAP_BOTTOM = -40;
+
+function wrapRadius(y) {
+  if (y <= 0) return 5 + (y - WRAP_BOTTOM) / -WRAP_BOTTOM * 22;
+  return 27 + y * .25;
+}
+
+for (let y = WRAP_BOTTOM; y <= 20; y++) {
+  const r = wrapRadius(y);
+  for (let x = -32; x <= 32; x++) {
+    for (let z = -32; z <= 32; z++) {
+      const d = Math.hypot(x, z);
+      const theta = Math.atan2(z, x);
+
+      if (Math.abs(d - r) <= .85) {
+        const back = Math.max(0, -z / (d || 1));
+        const topY = 2 + 16 * Math.pow(back, 1.4) + 2.2 * Math.abs(Math.sin(theta * 5));
+        if (y > topY) continue;
+
+        const sector = Math.floor((theta + Math.PI) / (Math.PI * 2) * 10);
+        const col = PAPER[sector % 2 === 0 ? 0 : 1].clone();
+        if (sector % 3 === 0) col.lerp(PAPER[3], .5);
+        if ((y - WRAP_BOTTOM) % 5 === 0 && rand() < .7) col.multiplyScalar(.93);
+        setV(x, y, z, col);
+      }
+
+      if (y >= -1 && y <= 1 && d < r - 1) setV(x, y, z, pick(DARK_GREEN));
+    }
+  }
+}
+
+// --------------------------------
+// FLOWER DOME (dark green base so flowers stand out)
+// --------------------------------
+const DOME = V(0, 11, 0);
+const R = 23;
+
+for (let x = -R; x <= R; x++)
+  for (let y = -R; y <= R; y++)
+    for (let z = -R; z <= R; z++) {
+      const d = Math.hypot(x, y, z);
+      if (d >= R - 3 && d <= R - 1.3 && DOME.y + y >= 0) setV(x, DOME.y + y, z, pick(DARK_GREEN));
+    }
+
+function frame(n) {
+  const helper = Math.abs(n.y) < .9 ? V(0, 1, 0) : V(1, 0, 0);
+  const t1 = new THREE.Vector3().crossVectors(n, helper).normalize();
+  const t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
+  return [t1, t2];
+}
+
+function fibonacciPoints(count, offset = 0) {
+  const pts = [];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (i / (count - 1)) * 2;
+    const rad = Math.sqrt(1 - y * y);
+    const th = golden * i + offset;
+    pts.push(V(Math.cos(th) * rad, y, Math.sin(th) * rad));
+  }
+  return pts;
+}
+
+// --------------------------------
+// LEAVES (pointed, sticking out between flowers)
+// --------------------------------
+for (const n of fibonacciPoints(44, 1.3)) {
+  if (n.y < -.35) continue;
+  const [t1, t2] = frame(n);
+  const a = rand() * Math.PI * 2;
+  const side = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a));
+  const dir = n.clone().multiplyScalar(.7).addScaledVector(side, .7).normalize();
+  const across = new THREE.Vector3().crossVectors(n, side).normalize();
+  const base = DOME.clone().addScaledVector(n, R - 1.5);
+  const col = pick(LEAF);
+
+  for (let s = 0; s <= 8; s += .5) {
+    const u = s / 8;
+    const w = 1.3 * Math.sin(Math.PI * Math.min(1, u * .9 + .1));
+    for (let o = -w; o <= w + .01; o += .5) {
+      const c = Math.abs(o) < .3 ? col.clone().multiplyScalar(.8) : col; // leaf midrib
+      setVec(base.clone().addScaledVector(dir, s).addScaledVector(across, o), c);
+    }
+  }
+}
+
+// --------------------------------
+// BABY'S BREATH (tiny white puffs in the gaps)
+// --------------------------------
+const BABY = [C('#ffffff'), C('#fbeff3')];
+for (const n of fibonacciPoints(60, 2.1)) {
+  if (n.y < -.3) continue;
+  const [t1, t2] = frame(n);
+  const c = DOME.clone().addScaledVector(n, R + .5);
+  for (let i = 0; i < 3; i++) {
+    const p = c.clone()
+      .addScaledVector(t1, (rand() - .5) * 4)
+      .addScaledVector(t2, (rand() - .5) * 4)
+      .addScaledVector(n, rand() * 1.5);
+    setVec(p, pick(BABY));
+  }
+}
+
+// --------------------------------
+// LILY BUDS (long, closed)
+// --------------------------------
+function createBud(n) {
+  const base = DOME.clone().addScaledVector(n, R - 1);
+  const len = 11;
+  for (let s = 0; s <= len; s += .5) {
+    const u = s / len;
+    const rad = u < .7 ? 1.2 + u * .6 : 1.6 * (1 - (u - .7) / .3);
+    const col = PINK.clone().lerp(LEAF[1], Math.pow(u, 3) * .7).lerp(PINK_DEEP, (1 - u) * .35);
+    const c = base.clone().addScaledVector(n, s);
+    for (let dx = -2; dx <= 2; dx++)
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dz = -2; dz <= 2; dz++)
+          if (Math.hypot(dx, dy, dz) <= rad + .2) setV(c.x + dx, c.y + dy, c.z + dz, col);
+  }
+}
+
+[[.1, 1, .15], [-.6, .75, -.25], [.62, .72, -.3], [.05, .7, -.7], [-.3, .8, .5]]
+  .forEach(v => createBud(V(...v).normalize()));
+
+// --------------------------------
+// LILIES — big, open, star-shaped
+// --------------------------------
+function createLily(n, white) {
+
+  const c = DOME.clone().addScaledVector(n, R);
+  const [t1, t2] = frame(n);
+  const rot = rand() * Math.PI;
+  const L = 10;
+
+  for (let k = 0; k < 6; k++) {
+    const inner = k % 2 === 1;
+    const a = rot + k * Math.PI / 3;
+    const d = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a));
+    const e = new THREE.Vector3().crossVectors(n, d);
+    const len = inner ? L * .92 : L;
+    const maxW = inner ? 2.6 : 2.1;
+
+    for (let s = 1; s <= len; s += .5) {
+      const u = s / len;
+      // narrow at the base, wide in the middle, sharp tip → clear star shape
+      const w = maxW * Math.pow(Math.sin(Math.PI * Math.min(1, u * .95)), .9) * (u < .25 ? u / .25 : 1);
+      // open cup, tips curl back down
+      const lift = 3.4 * u - 2.6 * u * u + (inner ? .5 : 0);
+
+      for (let o = -w; o <= w + .01; o += .5) {
+        const edge = Math.abs(o) / Math.max(w, .01);
+        let col;
+
+        if (white) {
+          col = WHITE.clone();
+          if (edge < .3) col.lerp(PINK, .55 * (1 - u * .7));     // soft pink stripe
+          if (u < .2) col.lerp(THROAT, .6);
+        } else {
+          col = edge < .3 ? PINK_DEEP.clone()                     // strong center stripe
+              : edge < .7 ? PINK.clone()
+              : PINK_PALE.clone();                                 // pale ruffled edge
+          if (edge >= .88) col = WHITE.clone();
+          if (u > .85) col.lerp(WHITE, (u - .85) * 4);
+          if (u < .18) col.lerp(THROAT, .5);
+        }
+
+        // lily freckles
+        if (!white && u > .25 && u < .6 && edge > .3 && edge < .75 && rand() < .07) col = SPECK.clone();
+
+        setVec(c.clone().addScaledVector(d, s).addScaledVector(n, lift).addScaledVector(e, o), col);
+      }
+    }
+  }
+
+  // green-yellow throat
+  for (let dx = -1; dx <= 1; dx++)
+    for (let dz = -1; dz <= 1; dz++)
+      setVec(c.clone().addScaledVector(t1, dx).addScaledVector(t2, dz), THROAT);
+
+  // stamens with brown anthers
+  for (let k = 0; k < 6; k++) {
+    const a = rot + k * Math.PI / 3 + Math.PI / 6;
+    const d = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a));
+    const dir = n.clone().addScaledVector(d, .42).normalize();
+    for (let s = 1; s <= 4.5; s += .5) setVec(c.clone().addScaledVector(dir, s), FILAMENT);
+    setVec(c.clone().addScaledVector(dir, 5.2), ANTHER);
+  }
+
+  // pistil
+  for (let s = 1; s <= 5.5; s += .5) setVec(c.clone().addScaledVector(n, s), C('#cfe0a0'));
+  setVec(c.clone().addScaledVector(n, 6.2), C('#7fa860'));
+}
+
+let li = 0;
+for (const n of fibonacciPoints(24)) {
+  if (n.y < -.3) continue;
+  createLily(n, li % 3 === 1);   // ~2 pink : 1 white
+  li++;
+}
+
+// --------------------------------
+// RIBBON + BOW
+// --------------------------------
+for (let y = -31; y <= -26; y++) {
+  const r = wrapRadius(y) + 1;
+  for (let x = -18; x <= 18; x++)
+    for (let z = -18; z <= 18; z++)
+      if (Math.abs(Math.hypot(x, z) - r) <= .85) setV(x, y, z, RIBBON[(y + 31) % 2]);
+}
+
+const BOW_Y = -28.5;
+const BOW_Z = wrapRadius(BOW_Y) + 2.3;
+
+[-1, 1].forEach(side => {
+  for (let t = 0; t < Math.PI * 2; t += .03) {
+    for (let k = .65; k <= 1.01; k += .12) {
+      const px = side * (5.5 + 5 * Math.cos(t) * k);
+      const py = BOW_Y + 1 + 3.4 * Math.sin(t) * k + side * .5;
+      for (let dz = 0; dz <= 1; dz++) setV(px, py, BOW_Z + dz - Math.abs(px) * .12, RIBBON[0]);
+    }
+  }
+  for (let s = 0; s <= 13; s += .5) {
+    const px = side * (1.3 + s * .4);
+    const py = BOW_Y - 1.5 - s;
+    for (let w = -1; w <= 1; w++) setV(px + w * side, py, BOW_Z - s * .1, RIBBON[1]);
+  }
+});
+
+for (let x = -2; x <= 2; x++)
+  for (let y = -2; y <= 1; y++)
+    for (let z = 0; z <= 2; z++)
+      setV(x, BOW_Y + y, BOW_Z + z, RIBBON[1]);
+
+// --------------------------------
+// BUILD THE VOXEL MESH (one draw call → smooth on phones)
+// --------------------------------
+const bouquet = new THREE.Group();
+scene.add(bouquet);
+
+const voxels = [...vox.values()];
+const mesh = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(VS, VS, VS),
+  new THREE.MeshStandardMaterial({ roughness: .7 }),
+  voxels.length
+);
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+
+const m = new THREE.Matrix4();
+let minY = Infinity, maxY = -Infinity;
+
+voxels.forEach(([x, y, z, col], i) => {
+  m.makeTranslation(x * VS, y * VS, z * VS);
+  mesh.setMatrixAt(i, m);
+  const c = col.clone();
+  c.offsetHSL(0, 0, (rand() - .5) * .035);
+  mesh.setColorAt(i, c);
+  minY = Math.min(minY, y);
+  maxY = Math.max(maxY, y);
+});
+mesh.instanceMatrix.needsUpdate = true;
+mesh.instanceColor.needsUpdate = true;
+
+bouquet.add(mesh);
+bouquet.position.y = .55 - (minY + maxY) / 2 * VS;
+
+// --------------------------------
+// FALLING PINK PETALS
+// --------------------------------
+const floatingPetals = [];
+const floatingMaterial = new THREE.MeshStandardMaterial({ color: '#efa8bd', roughness: .6 });
+const petalGeo = new THREE.BoxGeometry(VS * 2, VS * 2, VS * .7);
+
+for (let i = 0; i < 16; i++) {
+  const petal = new THREE.Mesh(petalGeo, floatingMaterial);
+  petal.position.set((Math.random() - .5) * 7, Math.random() * 6 - 2, Math.random() * 3 - 2);
+  petal.userData.speed = .003 + Math.random() * .007;
+  scene.add(petal);
+  floatingPetals.push(petal);
+}
+
+// --------------------------------
+// ROTATION BUTTON
+// --------------------------------
+const button = document.getElementById('rotateBtn');
+button.addEventListener('click', () => {
+  controls.autoRotate = !controls.autoRotate;
+  button.textContent = controls.autoRotate ? 'Pause rotation' : 'Play rotation';
+});
+
+// --------------------------------
+// RESPONSIVE (PC + phone, rotation, address bar)
+// --------------------------------
+function resize() {
+  const width = container.clientWidth;
+  const height = container.clientHeight;
+  if (!width || !height) return;
+  camera.aspect = width / height;
+  // pull the camera back on narrow / portrait screens so the whole bouquet fits
+  const fit = width < height ? 8.6 + (height / width - 1) * 2.6 : 7.6;
+  camera.position.setLength(Math.min(12, fit));
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height);
+}
+new ResizeObserver(resize).observe(container);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+resize();
+
+// --------------------------------
+// ANIMATION
+// --------------------------------
+renderer.setAnimationLoop(() => {
+  controls.update();
+  floatingPetals.forEach(petal => {
+    petal.position.y -= petal.userData.speed;
+    petal.rotation.z += .008;
+    petal.rotation.x += .005;
+    if (petal.position.y < -3.5) {
+      petal.position.y = 5;
+      petal.position.x = (Math.random() - .5) * 7;
+    }
+  });
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
